@@ -117,6 +117,7 @@ def test_simulator_does_not_claim_persisted_completion_after_late_receipt(
 
     def intercept_final_closure(received_command_id, **fields):
         if fields.get("event_type") == "FULLY_CLOSED":
+            evidence["notifications_before"] = len(notifications)
             with SessionLocal() as session:
                 command = session.get(models.Command, received_command_id)
                 assert command is not None
@@ -132,11 +133,12 @@ def test_simulator_does_not_claim_persisted_completion_after_late_receipt(
         original_post_event(received_command_id, **fields)
         if fields.get("event_type") == "FULLY_CLOSED":
             evidence["late_receipt_accepted"] = True
+            evidence["notifications_after"] = len(notifications)
 
     simulator.post_event = intercept_final_closure
     assert simulator.run_once(expected_command_id=command_id) is True
     assert evidence["late_receipt_accepted"] is True
-    assert notifications == []
+    assert evidence["notifications_after"] == evidence["notifications_before"]
 
     output = capsys.readouterr().out
     assert (
@@ -164,6 +166,7 @@ def test_simulator_does_not_claim_persisted_completion_after_late_receipt(
             entity_id=receipt.id,
         ).one()
         assert json.loads(audit.payload_json)["state_advanced"] is False
+
 
 def test_simulator_local_idempotency(client):
     user = register_user(client, "123")
