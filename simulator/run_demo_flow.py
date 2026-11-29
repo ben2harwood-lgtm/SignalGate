@@ -143,7 +143,10 @@ def main() -> None:
             print("No matching pending command found for simulator (unexpected).")
             sys.exit(1)
 
-        print("\nDemo flow complete. Check /admin/status and logs for the ledger.")
+        print(
+            "\nSynthetic reports accepted. Persisted command state not verified; "
+            "admin counts and logs are not command-specific proof."
+        )
 
 
 if __name__ == "__main__":

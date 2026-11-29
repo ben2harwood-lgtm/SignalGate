@@ -613,7 +613,8 @@ class EASimulator:
     def run_once(self, expected_command_id: Optional[str] = None) -> bool:
         """Poll once and only simulate the caller's expected command if supplied.
 
-        Returns True if a command was processed.
+        Returns True if synthetic reports were accepted; persisted state is not
+        verified by this simulator.
         """
         command = self.poll()
         if command is None:
@@ -639,7 +640,10 @@ class EASimulator:
         self.ack_received(cid)
         self.processed.add(cid)
         self.simulate_lifecycle(command)
-        self.log(f"Command {cid} lifecycle complete (FULLY_CLOSED).")
+        self.log(
+            f"Command {cid}: synthetic reports accepted; "
+            "persisted terminal state not verified."
+        )
         return True
 
     def run_forever(self, poll_interval: float = 2.0) -> None:

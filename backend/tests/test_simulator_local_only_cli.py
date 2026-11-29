@@ -465,7 +465,7 @@ def test_scripted_demo_never_logs_untrusted_parser_feedback(
     assert client.posts == _SCRIPTED_PATHS[:3 if accepted else 2]
     assert ("(parser VALID)" in output.out) is accepted
 
-def test_scripted_flow_valid_receipts_reach_only_local_simulator(monkeypatch):
+def test_scripted_flow_valid_receipts_reach_only_local_simulator(monkeypatch, capsys):
     client = _ScriptedFlowClient()
     _run_scripted_cli_with_stub(monkeypatch, client)
     invoked = []
@@ -483,6 +483,9 @@ def test_scripted_flow_valid_receipts_reach_only_local_simulator(monkeypatch):
 
     monkeypatch.setattr(run_demo_flow, "EASimulator", _StubSimulator)
     run_demo_flow.main()
+    output = capsys.readouterr().out
+    assert "Synthetic reports accepted. Persisted command state not verified" in output
+    assert "Demo flow complete" not in output
     assert client.gets == ["/health"]
     assert client.posts == _SCRIPTED_PATHS
     assert invoked == ["created", "ran"]

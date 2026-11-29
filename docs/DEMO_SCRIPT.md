@@ -32,7 +32,12 @@ control characters or excessive length stop the script before the next write;
 malformed or rejected receipts are never treated as permission for synthetic fills.
 The scripted rehearsal also binds its synthetic poll to the just-approved
 command ID: if the backend supplies an older pending command, it stops before
-ACK or fake fills. All simulator polls require an HTTP 200 JSON object with
+ACK or fake fills. A successful HTTP receipt means only that a synthetic report
+was accepted; the simulator does not read back persisted command state. A late
+`FULLY_CLOSED` report can therefore be accepted for audit after a `FAILED` or
+`EXPIRED` terminal transition without advancing the command. The final message
+must not claim `FULLY_CLOSED`, and aggregate `/admin/status` counts or logs are
+not command-specific proof. All simulator polls require an HTTP 200 JSON object with
 an explicit null or structurally valid command: rejected and malformed poll
 responses cannot authorise synthetic acknowledgements or fills. A returned
 command must also carry the exact requested demo user ID, an explicit boolean
