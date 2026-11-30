@@ -249,8 +249,10 @@ def test_postgresql_duplicate_execution_and_tp_close_preserve_lock_order(
         ledger = ledgers[0]
         assert ledger.command_id == command_id
         assert ledger.result_status == "TP1_HIT"
-        assert ledger.r_result == 4.0, (
-            "Synthetic TP1 R must use execution entry 2345, SL 2343, TP1 2353"
+        # TP1_HIT remains visible, but #122 withholds whole-trade R until
+        # broker-confirmed aggregate fill and close volumes are available.
+        assert ledger.r_result is None, (
+            "A TP1 milestone does not prove broker-confirmed whole-trade realised R"
         )
         assert session.scalar(
             select(models.Execution.id).where(models.Execution.command_id == command_id)
