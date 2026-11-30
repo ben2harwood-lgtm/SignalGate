@@ -156,12 +156,14 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
     assert "AccessExclusiveLock" in output
 
 
-def test_postgresql_activity_snapshot_failure_is_non_fatal(monkeypatch, capsys):
+def test_postgresql_activity_snapshot_failure_is_non_fatal_and_redacts_error_details(
+    monkeypatch, capsys
+):
     class BrokenEngine:
         url = _BackendURL("postgresql")
 
         def connect(self):
-            raise RuntimeError("synthetic diagnostic connection failure")
+            raise RuntimeError("postgresql://synthetic-user:synthetic-secret@db.invalid/test")
 
     monkeypatch.setattr(fixture_helpers, "engine", BrokenEngine())
 
@@ -169,7 +171,9 @@ def test_postgresql_activity_snapshot_failure_is_non_fatal(monkeypatch, capsys):
 
     output = capsys.readouterr().out
     assert "snapshot_unavailable=RuntimeError" in output
-    assert "synthetic diagnostic connection failure" in output
+    assert "postgresql://synthetic-user:synthetic-secret@db.invalid/test" not in output
+    assert "synthetic-secret" not in output
+    assert "db.invalid" not in output
 
 
 def test_sqlite_activity_snapshot_is_a_noop(monkeypatch):
