@@ -30,15 +30,137 @@ ADMIN_HEADERS = {"X-Admin-Id": "999"}
 PROVIDER_HEADERS = {"X-Signal-Provider-Id": "777"}
 EA_HEADERS = {"X-EA-API-Key": "test-ea-key"}
 
+_POSTGRESQL_DDL_LOCK_TIMEOUT = "5s"
+_POSTGRESQL_DIAGNOSTIC_STATEMENT_TIMEOUT = "2s"
+
+
+def _postgresql_activity_snapshot(stage: str) -> None:
+    """Emit bounded lock/session evidence after a PostgreSQL test-DDL failure."""
+    if engine.url.get_backend_name() != "postgresql":
+        return
+
+    try:
+        with engine.connect() as diagnostic_connection:
+            with diagnostic_connection.begin():
+                diagnostic_connection.exec_driver_sql(
+                    f"SET LOCAL statement_timeout = '{_POSTGRESQL_DIAGNOSTIC_STATEMENT_TIMEOUT}'"
+                )
+                sessions = diagnostic_connection.exec_driver_sql(
+                    """
+                    SELECT
+                        pid,
+                        application_name,
+                        state,
+                        wait_event_type,
+                        wait_event,
+                        CASE
+                            WHEN xact_start IS NULL THEN NULL
+                            ELSE round(
+                                extract(epoch FROM clock_timestamp() - xact_start)::numeric,
+                                2
+                            )
+                        END AS transaction_age_seconds,
+                        pg_blocking_pids(pid) AS blocking_pids,
+                        left(
+                            regexp_replace(
+                                query,
+                                $$'([^']|'')*'$$,
+                                $$'<redacted>'$$,
+                                'g'
+                            ),
+                            240
+                        ) AS query
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND pid <> pg_backend_pid()
+                    ORDER BY xact_start NULLS LAST, pid
+                    """
+                ).mappings().all()
+                locks = diagnostic_connection.exec_driver_sql(
+                    """
+                    SELECT
+                        pid,
+                        locktype,
+                        mode,
+                        granted,
+                        relation::regclass::text AS relation
+                    FROM pg_locks
+                    WHERE database = (
+                        SELECT oid FROM pg_database WHERE datname = current_database()
+                    )
+                    ORDER BY pid, granted, locktype, relation
+                    """
+                ).mappings().all()
+
+        print(
+            f"[postgres-test-ddl-diagnostic] stage={stage} "
+            f"sessions={len(sessions)} locks={len(locks)}",
+            flush=True,
+        )
+        for session in sessions:
+            print(
+                f"[postgres-test-ddl-diagnostic] session={dict(session)!r}",
+                flush=True,
+            )
+        for lock in locks:
+            print(
+                f"[postgres-test-ddl-diagnostic] lock={dict(lock)!r}",
+                flush=True,
+            )
+    except Exception as diagnostic_error:
+        # Diagnostics must never hide the original schema-reset exception.
+        print(
+            "[postgres-test-ddl-diagnostic] snapshot_unavailable="
+            f"{type(diagnostic_error).__name__}: {diagnostic_error}",
+            flush=True,
+        )
+
+
+def _run_postgresql_schema_ddl(stage: str, operation) -> None:
+    """Bound test-only PostgreSQL DDL waits and retain the original failure."""
+    try:
+        with engine.connect() as connection:
+            with connection.begin():
+                connection.exec_driver_sql(
+                    f"SET LOCAL lock_timeout = '{_POSTGRESQL_DDL_LOCK_TIMEOUT}'"
+                )
+                operation(connection)
+    except Exception:
+        _postgresql_activity_snapshot(stage)
+        raise
+
+
+def _reset_postgresql_schema(connection) -> None:
+    Base.metadata.drop_all(bind=connection)
+    Base.metadata.create_all(bind=connection)
+
+
+def _drop_postgresql_schema(connection) -> None:
+    Base.metadata.drop_all(bind=connection)
+
 
 @pytest.fixture(autouse=True)
 def fresh_db():
-    """Drop + recreate all tables and re-seed settings before each test."""
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    """Drop + recreate tables and re-seed settings before each test.
+
+    PostgreSQL test-only schema DDL has a bounded lock wait. If setup or
+    teardown cannot acquire its locks, emit a failure-only snapshot of
+    pg_stat_activity and pg_locks before preserving the original exception.
+    SQLite retains its existing engine-bound reset path.
+    """
+    if engine.url.get_backend_name() == "postgresql":
+        _run_postgresql_schema_ddl("fresh_db setup", _reset_postgresql_schema)
+    else:
+        Base.metadata.drop_all(bind=engine)
+        Base.metadata.create_all(bind=engine)
+
     seed_settings()
     yield
-    Base.metadata.drop_all(bind=engine)
+
+    if engine.url.get_backend_name() == "postgresql":
+        _run_postgresql_schema_ddl("fresh_db teardown", _drop_postgresql_schema)
+    else:
+        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture
