@@ -124,7 +124,7 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
                 "transaction_age_seconds": 1.25,
                 "blocking_pids": [202],
                 "query_command": "SELECT",
-                "query_fingerprint": "e".repeat(32),
+                "query_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
                 "query_length": 23,
             }
         ],
