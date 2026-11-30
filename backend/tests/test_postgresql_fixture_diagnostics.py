@@ -123,7 +123,9 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
                 "wait_event": "relation",
                 "transaction_age_seconds": 1.25,
                 "blocking_pids": [202],
-                "query": "SELECT '<redacted>'",
+                "query_command": "SELECT",
+                "query_fingerprint": "e".repeat(32),
+                "query_length": 23,
             }
         ],
         locks=[
@@ -146,8 +148,12 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
     )
     assert "FROM pg_stat_activity" in connection.statements[1]
     assert "pg_blocking_pids(pid)" in connection.statements[1]
-    assert "regexp_replace" in connection.statements[1]
-    assert "$$'<redacted>'$$" in connection.statements[1]
+    assert "AS query_command" in connection.statements[1]
+    assert "md5(query) AS query_fingerprint" in connection.statements[1]
+    assert "char_length(query) AS query_length" in connection.statements[1]
+    assert "application_name ~" in connection.statements[1]
+    assert "regexp_replace" not in connection.statements[1]
+    assert "AS query\n                    FROM pg_stat_activity" not in connection.statements[1]
     assert "FROM pg_locks" in connection.statements[2]
 
     output = capsys.readouterr().out
