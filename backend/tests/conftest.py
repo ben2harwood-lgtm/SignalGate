@@ -111,7 +111,7 @@ def _postgresql_activity_snapshot(stage: str) -> None:
         # Diagnostics must never hide the original schema-reset exception.
         print(
             "[postgres-test-ddl-diagnostic] snapshot_unavailable="
-            f"{type(diagnostic_error).__name__}: {diagnostic_error}",
+            f"{type(diagnostic_error).__name__}",
             flush=True,
         )
 
