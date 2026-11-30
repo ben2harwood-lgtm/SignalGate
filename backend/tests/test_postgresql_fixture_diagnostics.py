@@ -125,7 +125,18 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
                 "blocking_pids": [202],
                 "query_command": "SELECT",
                 "query_length": 23,
-            }
+            },
+            {
+                "pid": 303,
+                "application_name": "ci-secret-token-abc123",
+                "state": "idle",
+                "wait_event_type": None,
+                "wait_event": None,
+                "transaction_age_seconds": None,
+                "blocking_pids": [],
+                "query_command": "SELECT",
+                "query_length": 17,
+            },
         ],
         locks=[
             {
@@ -151,15 +162,19 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
     assert "md5(query)" not in connection.statements[1]
     assert "query_fingerprint" not in connection.statements[1]
     assert "char_length(query) AS query_length" in connection.statements[1]
-    assert "application_name ~" in connection.statements[1]
+    assert "application_name IN ('pytest', 'psycopg', 'psycopg2')" in connection.statements[1]
+    assert "application_name ~" not in connection.statements[1]
     assert "regexp_replace" not in connection.statements[1]
     assert "AS query\n                    FROM pg_stat_activity" not in connection.statements[1]
     assert "FROM pg_locks" in connection.statements[2]
 
     output = capsys.readouterr().out
-    assert "stage=fresh_db setup sessions=1 locks=1" in output
+    assert "stage=fresh_db setup sessions=2 locks=1" in output
     assert "blocking_pids': [202]" in output
     assert "AccessExclusiveLock" in output
+    assert "'application_name': 'pytest'" in output
+    assert "'application_name': '<redacted>'" in output
+    assert "ci-secret-token-abc123" not in output
     assert "query_fingerprint" not in output
 
 

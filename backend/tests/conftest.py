@@ -32,6 +32,14 @@ EA_HEADERS = {"X-EA-API-Key": "test-ea-key"}
 
 _POSTGRESQL_DDL_LOCK_TIMEOUT = "5s"
 _POSTGRESQL_DIAGNOSTIC_STATEMENT_TIMEOUT = "2s"
+_SAFE_POSTGRESQL_APPLICATION_NAMES = frozenset({"pytest", "psycopg", "psycopg2"})
+
+
+def _safe_postgresql_application_name(value: object) -> str:
+    """Return only fixed, non-secret client labels in test diagnostics."""
+    if isinstance(value, str) and value in _SAFE_POSTGRESQL_APPLICATION_NAMES:
+        return value
+    return "<redacted>"
 
 
 def _postgresql_activity_snapshot(stage: str) -> None:
@@ -50,7 +58,7 @@ def _postgresql_activity_snapshot(stage: str) -> None:
                     SELECT
                         pid,
                         CASE
-                            WHEN application_name ~ '^[A-Za-z0-9_.:-]{1,64}$'
+                            WHEN application_name IN ('pytest', 'psycopg', 'psycopg2')
                             THEN application_name
                             ELSE '<redacted>'
                         END AS application_name,
@@ -105,8 +113,12 @@ def _postgresql_activity_snapshot(stage: str) -> None:
             flush=True,
         )
         for session in sessions:
+            safe_session = dict(session)
+            safe_session["application_name"] = _safe_postgresql_application_name(
+                safe_session.get("application_name")
+            )
             print(
-                f"[postgres-test-ddl-diagnostic] session={dict(session)!r}",
+                f"[postgres-test-ddl-diagnostic] session={safe_session!r}",
                 flush=True,
             )
         for lock in locks:
