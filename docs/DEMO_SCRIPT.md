@@ -9,8 +9,9 @@ This walkthrough is an **internal, broker-free Provider Edition rehearsal** on a
 for isolated local test fixtures, **not** for deployed pilot/customer
 environments and **not** for MT5 broker acceptance. Their command-line
 entrypoints now refuse non-loopback URLs, URL credentials, redirects and
-ambient proxy routing; only numeric `http://127.0.0.1:<port>` or
-`http://[::1]:<port>` origins are allowed. They check unpaused,
+ambient proxy routing; only numeric loopback HTTP origins are allowed:
+`http://127.0.0.1` and `http://[::1]` use the default HTTP port 80, and an
+explicit `:<port>` may be supplied. They check unpaused,
 demo-only `/health` before polling, registering or reporting synthetic
 fills. The scripted flow prints only a fixed sanitized health confirmation,
 never arbitrary extra `/health` fields (which could leak into operator logs). The scripted
