@@ -184,7 +184,7 @@ jobs:
 
   # Narrow PostgreSQL isolation probe for the full-suite timeout at the final
   # vision-envelope test. This is diagnostic only; the mandatory full suite
-  # and its five-minute guard above remain unchanged.
+  # and its eight-minute inner timeout above remain unchanged.
   postgres-vision-fixture-isolation-diagnostic:
     runs-on: ubuntu-latest
     timeout-minutes: 6
