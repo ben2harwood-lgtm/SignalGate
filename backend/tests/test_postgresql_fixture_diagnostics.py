@@ -124,7 +124,6 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
                 "transaction_age_seconds": 1.25,
                 "blocking_pids": [202],
                 "query_command": "SELECT",
-                "query_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
                 "query_length": 23,
             }
         ],
@@ -149,7 +148,8 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
     assert "FROM pg_stat_activity" in connection.statements[1]
     assert "pg_blocking_pids(pid)" in connection.statements[1]
     assert "AS query_command" in connection.statements[1]
-    assert "md5(query) AS query_fingerprint" in connection.statements[1]
+    assert "md5(query)" not in connection.statements[1]
+    assert "query_fingerprint" not in connection.statements[1]
     assert "char_length(query) AS query_length" in connection.statements[1]
     assert "application_name ~" in connection.statements[1]
     assert "regexp_replace" not in connection.statements[1]
@@ -160,6 +160,7 @@ def test_postgresql_activity_snapshot_is_bounded_and_reports_lock_evidence(
     assert "stage=fresh_db setup sessions=1 locks=1" in output
     assert "blocking_pids': [202]" in output
     assert "AccessExclusiveLock" in output
+    assert "query_fingerprint" not in output
 
 
 def test_postgresql_activity_snapshot_failure_is_non_fatal_and_redacts_error_details(

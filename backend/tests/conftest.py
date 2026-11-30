@@ -35,7 +35,7 @@ _POSTGRESQL_DIAGNOSTIC_STATEMENT_TIMEOUT = "2s"
 
 
 def _postgresql_activity_snapshot(stage: str) -> None:
-    """Emit bounded lock/session evidence after a PostgreSQL test-DDL failure."""
+    """Emit bounded lock/session evidence without SQL text or derived hashes."""
     if engine.url.get_backend_name() != "postgresql":
         return
 
@@ -76,7 +76,6 @@ def _postgresql_activity_snapshot(stage: str) -> None:
                             THEN upper(substring(query FROM '^[[:space:]]*([[:alpha:]]+)'))
                             ELSE 'OTHER'
                         END AS query_command,
-                        md5(query) AS query_fingerprint,
                         char_length(query) AS query_length
                     FROM pg_stat_activity
                     WHERE datname = current_database()
